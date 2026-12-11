@@ -41,27 +41,29 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
     return frame
 
 
-def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int], *, strength: float = .8) -> Image.Image:
-    """Move a diagonal, additive light streak from top left to bottom right."""
+def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int], *, opacity: float = .7) -> Image.Image:
+    """Move a solid additive light band from top left to bottom right."""
     width, height = image.size
     phase = tick / max(1, count - 1)
     cx = -width * .2 + phase * width * 1.4
     cy = -height * .2 + phase * height * 1.4
-    spread = 4 * max(16, width // 18)
+    half_width = 4 * max(8, width // 54)
+    feather = max(2, half_width // 16)
     half_length = math.hypot(width, height) * .65
     band = Image.new("RGB", image.size)
     pixels = band.load()
-    radius = spread + half_length
+    radius = half_width + half_length
     for y in range(max(0, int(cy - radius)), min(height, int(cy + radius + 1))):
         for x in range(max(0, int(cx - radius)), min(width, int(cx + radius + 1))):
             dx, dy = x - cx, y - cy
-            across = abs(dx - dy) / math.sqrt(2) / spread
+            across = abs(dx - dy) / math.sqrt(2)
             behind = -(dx + dy) / math.sqrt(2) / half_length
-            falloff = max(0, 1 - abs(behind) ** 4) * min(1, max(0, (behind + .2) / .3))
-            glow = max(0, 1 - across) ** 2 * falloff
-            core = max(0, 1 - across * 4) ** 2 * falloff
-            if glow:
-                pixels[x, y] = tuple(min(255, round((channel * glow * .75 + 190 * core) * strength)) for channel in accent)
+            edge = min(1, max(0, (half_width + feather - across) / feather))
+            tail = min(1, max(0, (1 - behind) / .06))
+            head = min(1, max(0, (behind + .06) / .06))
+            intensity = edge * tail * head * opacity
+            if intensity:
+                pixels[x, y] = tuple(round(channel * intensity) for channel in light)
     return ImageChops.add(image.convert("RGB"), band).convert("RGBA")
 
 
@@ -149,7 +151,10 @@ def render(config: dict, output: Path) -> dict:
                 art.putalpha(art.getchannel("A").point(lambda a: round(a * float(spec["opacity"]))))
             frame.alpha_composite(art, (x, y))
         if effect == "sheen" or config.get("sheen"):
-            frame = sheen(frame, tick if count > 1 else 1, count if count > 1 else 2, accent, strength=float(config.get("sheen_strength", .8)))
+            opacity = float(config.get("sheen_opacity", .7))
+            if not 0 <= opacity <= 1:
+                raise ValueError("sheen_opacity must be between 0 and 1")
+            frame = sheen(frame, tick if count > 1 else 1, count if count > 1 else 2, color(config.get("sheen_color", "#ffe46b")), opacity=opacity)
         frames.append(frame.convert("RGB"))
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix.lower() == ".gif":
@@ -172,12 +177,14 @@ def main() -> None:
     parser.add_argument("--size", choices=SIZES, help="Canvas preset")
     parser.add_argument("--effect", choices=("none", "grid", "glow", "scanlines", "sheen"))
     parser.add_argument("--sheen", action="store_true", help="Sweep a chrome-like reflection across the full banner")
+    parser.add_argument("--sheen-color", help="Additive band color (default: #ffe46b)")
+    parser.add_argument("--sheen-opacity", type=float, help="Additive band opacity 0–1 (default: 0.7)")
     parser.add_argument("--image", action="append", type=Path, help="Image/GIF layer; repeat for multiple assets")
     parser.add_argument("--fps", type=int)
     parser.add_argument("--seconds", type=float)
     args = parser.parse_args()
     config = json.loads(args.recipe.read_text(encoding="utf-8")) if args.recipe else {}
-    for key in ("title", "tagline", "theme", "size", "effect", "fps", "seconds"):
+    for key in ("title", "tagline", "theme", "size", "effect", "fps", "seconds", "sheen_color", "sheen_opacity"):
         if getattr(args, key) is not None:
             config[key] = getattr(args, key)
     if args.sheen:
