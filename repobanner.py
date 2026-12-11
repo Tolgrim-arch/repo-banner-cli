@@ -42,26 +42,21 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
 
 
 def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int], *, opacity: float = .7) -> Image.Image:
-    """Move a solid additive light band from top left to bottom right."""
+    """Sweep a continuous backslash-shaped additive band across the banner."""
     width, height = image.size
     phase = tick / max(1, count - 1)
-    cx = -width * .2 + phase * width * 1.4
-    cy = -height * .2 + phase * height * 1.4
+    center_x = -height - width * .1 + phase * (width + height * 2 + width * .2)
     half_width = 4 * max(8, width // 54)
     feather = max(2, half_width // 16)
-    half_length = math.hypot(width, height) * .65
     band = Image.new("RGB", image.size)
     pixels = band.load()
-    radius = half_width + half_length
-    for y in range(max(0, int(cy - radius)), min(height, int(cy + radius + 1))):
-        for x in range(max(0, int(cx - radius)), min(width, int(cx + radius + 1))):
-            dx, dy = x - cx, y - cy
-            across = abs(dx - dy) / math.sqrt(2)
-            behind = -(dx + dy) / math.sqrt(2) / half_length
-            edge = min(1, max(0, (half_width + feather - across) / feather))
-            tail = min(1, max(0, (1 - behind) / .06))
-            head = min(1, max(0, (behind + .06) / .06))
-            intensity = edge * tail * head * opacity
+    for y in range(height):
+        line_x = center_x + y - height / 2
+        left = max(0, int(line_x - half_width - feather))
+        right = min(width, int(line_x + half_width + feather + 1))
+        for x in range(left, right):
+            across = abs(x - line_x)
+            intensity = min(1, max(0, (half_width + feather - across) / feather)) * opacity
             if intensity:
                 pixels[x, y] = tuple(round(channel * intensity) for channel in light)
     return ImageChops.add(image.convert("RGB"), band).convert("RGBA")

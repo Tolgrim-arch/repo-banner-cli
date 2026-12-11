@@ -2,14 +2,14 @@
 
 Generate animated GIF or static PNG banners for GitHub READMEs from local PNGs and GIFs. A one-line command covers common work; a short JSON recipe gives full placement control.
 
-![Animated diagonal sheen example](examples/golden-additive-v4.gif)
+![Animated diagonal sheen example](examples/golden-line-v5.gif)
 
 ```bash
 pip install -e .
 repobanner --title "My Project" --tagline "ART IN MOTION" --image art/character.gif --theme dark --size readme --effect glow --sheen -o assets/banner.gif --markdown
 ```
 
-For a static light version, change `--theme light` and use a `.png` output. The `--sheen` option moves a solid, thick, light yellow-orange line from the top-left corner to the bottom-right corner with additive blending at 70% opacity. Only its edge and endpoints have a small feather. Override with `--sheen-color '#ffe46b'` and `--sheen-opacity 0.7`. It combines with `grid`, `glow`, or `scanlines`. `--effect sheen` uses the line alone. Preset sizes are `readme` (1200×360), `wide` (1600×500), and `social` (1280×640).
+For a static light version, change `--theme light` and use a `.png` output. The `--sheen` option sweeps a continuous, thick light yellow-orange line angled from top-left to bottom-right (`\`) across the full banner. It uses additive blending at 70% opacity, with only a narrow softened edge. Override with `--sheen-color '#ffe46b'` and `--sheen-opacity 0.7`. It combines with `grid`, `glow`, or `scanlines`. `--effect sheen` uses the line alone. Preset sizes are `readme` (1200×360), `wide` (1600×500), and `social` (1280×640).
 
 Agent shortcut: provide only the project name, one or more `--image` paths, and `-o`. The tool chooses a dark theme, README dimensions, and sensible image placement. It prints a JSON result for machine consumption. Use `--markdown` for an embed snippet.
 
