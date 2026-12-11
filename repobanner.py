@@ -42,7 +42,7 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
 
 
 def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int], *, opacity: float = .7) -> Image.Image:
-    """Sweep a continuous backslash-shaped additive band across the banner."""
+    """Sweep a continuous slash-shaped band with a soft additive halo."""
     width, height = image.size
     phase = tick / max(1, count - 1)
     center_x = -height - width * .1 + phase * (width + height * 2 + width * .2)
@@ -51,7 +51,7 @@ def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int]
     band = Image.new("RGB", image.size)
     pixels = band.load()
     for y in range(height):
-        line_x = center_x + y - height / 2
+        line_x = center_x - y + height / 2
         left = max(0, int(line_x - half_width - feather))
         right = min(width, int(line_x + half_width + feather + 1))
         for x in range(left, right):
@@ -59,7 +59,9 @@ def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int]
             intensity = min(1, max(0, (half_width + feather - across) / feather)) * opacity
             if intensity:
                 pixels[x, y] = tuple(round(channel * intensity) for channel in light)
-    return ImageChops.add(image.convert("RGB"), band).convert("RGBA")
+    halo = band.filter(ImageFilter.GaussianBlur(max(8, half_width // 2)))
+    halo = halo.point(lambda value: round(value * .4))
+    return ImageChops.add(ImageChops.add(image.convert("RGB"), halo), band).convert("RGBA")
 
 
 def fit_text(draw: ImageDraw.ImageDraw, text: str, max_width: int, preferred: int, path: str | None) -> ImageFont.ImageFont:
