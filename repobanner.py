@@ -42,26 +42,31 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
 
 
 def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int], *, opacity: float = .7) -> Image.Image:
-    """Sweep a continuous slash-shaped band with a soft additive halo."""
+    """Sweep a warm reflection with a bright specular core and soft bloom."""
     width, height = image.size
     phase = tick / max(1, count - 1)
     center_x = -height - width * .1 + phase * (width + height * 2 + width * .2)
     half_width = round(4 * max(8, width // 54) * .8)
     feather = max(2, half_width // 16)
     band = Image.new("RGB", image.size)
-    pixels = band.load()
+    core = Image.new("RGB", image.size)
+    pixels, core_pixels = band.load(), core.load()
+    core_width = max(5, half_width // 9)
     for y in range(height):
         line_x = center_x - y + height / 2
         left = max(0, int(line_x - half_width - feather))
         right = min(width, int(line_x + half_width + feather + 1))
         for x in range(left, right):
             across = abs(x - line_x)
-            intensity = min(1, max(0, (half_width + feather - across) / feather)) * opacity
-            if intensity:
-                pixels[x, y] = tuple(round(channel * intensity) for channel in light)
-    halo = band.filter(ImageFilter.GaussianBlur(max(24, half_width * 2)))
-    halo = halo.point(lambda value: round(value * .65))
-    return ImageChops.add(ImageChops.add(image.convert("RGB"), halo), band).convert("RGBA")
+            edge = min(1, max(0, (half_width + feather - across) / feather))
+            warm = (.12 + .16 * max(0, 1 - across / half_width) ** 2) * edge * opacity / .7
+            pixels[x, y] = tuple(round(channel * warm) for channel in light)
+            glint = max(0, 1 - across / core_width) ** 2 * opacity
+            if glint:
+                core_pixels[x, y] = tuple(round(channel * glint) for channel in (255, 250, 224))
+    halo = band.filter(ImageFilter.GaussianBlur(max(28, half_width * 2)))
+    halo = halo.point(lambda value: min(255, round(value * 1.15)))
+    return ImageChops.add(ImageChops.add(ImageChops.add(image.convert("RGB"), halo), band), core).convert("RGBA")
 
 
 def fit_text(draw: ImageDraw.ImageDraw, text: str, max_width: int, preferred: int, path: str | None) -> ImageFont.ImageFont:
