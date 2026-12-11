@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageSequence
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 
 THEMES = {
@@ -42,26 +42,22 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
 
 
 def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int], *, strength: float = .8, angle: float = .45) -> Image.Image:
-    """Moving diagonal reflection with a soft bloom and narrow specular core."""
+    """Add a broad, tinted reflection along a top-left to bottom-right diagonal."""
     width, height = image.size
     phase = tick / max(1, count - 1)
     center = -width * .25 + phase * width * 1.5
-    spread = max(16, width // 18)
-    band = Image.new("RGBA", image.size)
+    spread = 4 * max(16, width // 18)
+    band = Image.new("RGB", image.size)
     pixels = band.load()
     for y in range(height):
         offset = (y - height / 2) * angle
-        for x in range(max(0, int(center + offset - spread * 2)), min(width, int(center + offset + spread * 2))):
+        for x in range(max(0, int(center + offset - spread)), min(width, int(center + offset + spread))):
             distance = abs(x - center - offset) / spread
-            intensity = max(0, 1 - distance / 2) ** 3
-            core = max(0, 1 - distance * 3) ** 2
-            alpha = round((intensity * .20 + core * .53) * 255 * strength)
-            if alpha:
-                pixels[x, y] = (255, 255, 255, alpha)
-    bloom = band.filter(ImageFilter.GaussianBlur(max(5, width // 80)))
-    image = Image.alpha_composite(image.convert("RGBA"), bloom)
-    image = Image.alpha_composite(image, band)
-    return image
+            glow = max(0, 1 - distance) ** 2
+            core = max(0, 1 - distance * 4) ** 2
+            if glow:
+                pixels[x, y] = tuple(min(255, round((channel * glow * .46 + 115 * core) * strength)) for channel in accent)
+    return ImageChops.add(image.convert("RGB"), band).convert("RGBA")
 
 
 def fit_text(draw: ImageDraw.ImageDraw, text: str, max_width: int, preferred: int, path: str | None) -> ImageFont.ImageFont:
