@@ -56,8 +56,8 @@ def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int
         for x in range(max(0, int(cx - radius)), min(width, int(cx + radius + 1))):
             dx, dy = x - cx, y - cy
             across = abs(dx - dy) / math.sqrt(2) / spread
-            along = abs(dx + dy) / math.sqrt(2) / half_length
-            falloff = max(0, 1 - along ** 4)
+            behind = -(dx + dy) / math.sqrt(2) / half_length
+            falloff = max(0, 1 - abs(behind) ** 4) * min(1, max(0, (behind + .2) / .3))
             glow = max(0, 1 - across) ** 2 * falloff
             core = max(0, 1 - across * 4) ** 2 * falloff
             if glow:
