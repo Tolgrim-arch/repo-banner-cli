@@ -7,7 +7,14 @@ import json
 import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageSequence
+
+
+THEMES = {
+    "dark": {"background": "#101426", "accent": "#a78bfa", "text_color": "#f5f5ff", "muted_color": "#b9aedf"},
+    "light": {"background": "#f4f5fa", "accent": "#5b46bb", "text_color": "#18172b", "muted_color": "#57536c"},
+}
+SIZES = {"readme": (1200, 360), "wide": (1600, 500), "social": (1280, 640)}
 
 
 def color(value: str) -> tuple[int, int, int]:
@@ -32,6 +39,46 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
     frame = image.convert("RGBA")
     frame.thumbnail(size, Image.Resampling.NEAREST)
     return frame
+
+
+def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int], *, strength: float = .8, angle: float = .45) -> Image.Image:
+    """Moving diagonal reflection with a soft bloom and narrow specular core."""
+    width, height = image.size
+    phase = tick / max(1, count - 1)
+    center = -width * .25 + phase * width * 1.5
+    spread = max(16, width // 18)
+    band = Image.new("RGBA", image.size)
+    pixels = band.load()
+    for y in range(height):
+        offset = (y - height / 2) * angle
+        for x in range(max(0, int(center + offset - spread * 2)), min(width, int(center + offset + spread * 2))):
+            distance = abs(x - center - offset) / spread
+            intensity = max(0, 1 - distance / 2) ** 3
+            core = max(0, 1 - distance * 3) ** 2
+            alpha = round((intensity * .20 + core * .53) * 255 * strength)
+            if alpha:
+                pixels[x, y] = (255, 255, 255, alpha)
+    bloom = band.filter(ImageFilter.GaussianBlur(max(5, width // 80)))
+    image = Image.alpha_composite(image.convert("RGBA"), bloom)
+    image = Image.alpha_composite(image, band)
+    return image
+
+
+def fit_text(draw: ImageDraw.ImageDraw, text: str, max_width: int, preferred: int, path: str | None) -> ImageFont.ImageFont:
+    size = preferred
+    while size > 12:
+        candidate = font(size, path)
+        if draw.textbbox((0, 0), text, font=candidate)[2] <= max_width:
+            return candidate
+        size -= 2
+    return font(12, path)
+
+
+def resolve_theme(config: dict) -> dict:
+    theme = config.get("theme", "dark")
+    if theme not in THEMES:
+        raise ValueError("theme must be dark or light")
+    return {**THEMES[theme], "theme": theme, **config}
 
 
 def backdrop(width: int, height: int, base: tuple[int, int, int], accent: tuple[int, int, int], effect: str, tick: int) -> Image.Image:
@@ -59,17 +106,24 @@ def backdrop(width: int, height: int, base: tuple[int, int, int], accent: tuple[
 
 
 def render(config: dict, output: Path) -> dict:
-    width, height = int(config.get("width", 1200)), int(config.get("height", 360))
+    config = resolve_theme(config)
+    if "size" in config:
+        if config["size"] not in SIZES:
+            raise ValueError("size must be readme, wide or social")
+        width_default, height_default = SIZES[config["size"]]
+    else:
+        width_default, height_default = SIZES["readme"]
+    width, height = int(config.get("width", width_default)), int(config.get("height", height_default))
     if not (320 <= width <= 3840 and 120 <= height <= 2160):
         raise ValueError("Use width 320–3840 and height 120–2160")
     fps, seconds = int(config.get("fps", 12)), float(config.get("seconds", 4))
     if not (1 <= fps <= 30 and 0 < seconds <= 20):
         raise ValueError("Use fps 1–30 and seconds 0–20")
-    count = max(1, round(fps * seconds))
+    count = 1 if output.suffix.lower() == ".png" else max(1, round(fps * seconds))
     base, accent = color(config.get("background", "#101426")), color(config.get("accent", "#8b7cff"))
     effect = config.get("effect", "grid")
-    if effect not in ("none", "grid", "glow", "scanlines"):
-        raise ValueError("effect must be none, grid, glow or scanlines")
+    if effect not in ("none", "grid", "glow", "scanlines", "sheen"):
+        raise ValueError("effect must be none, grid, glow, scanlines or sheen")
     layers = []
     for spec in config.get("layers", []):
         path = Path(spec["path"])
@@ -80,7 +134,7 @@ def render(config: dict, output: Path) -> dict:
         draw = ImageDraw.Draw(frame)
         margin = max(24, width // 32)
         title = str(config["title"])
-        title_font = font(max(25, min(72, width // max(12, len(title) // 2))), config.get("font"))
+        title_font = fit_text(draw, title, int(width * .55), max(25, min(72, height // 4)), config.get("font"))
         draw.text((margin, height * .35), title, font=title_font, fill=config.get("text_color", "#f5f5ff"), stroke_width=0)
         tagline = config.get("tagline")
         if tagline:
@@ -93,6 +147,8 @@ def render(config: dict, output: Path) -> dict:
             if spec.get("opacity") is not None:
                 art.putalpha(art.getchannel("A").point(lambda a: round(a * float(spec["opacity"]))))
             frame.alpha_composite(art, (x, y))
+        if effect == "sheen" or config.get("sheen"):
+            frame = sheen(frame, tick if count > 1 else 1, count if count > 1 else 2, accent, strength=float(config.get("sheen_strength", .8)))
         frames.append(frame.convert("RGB"))
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix.lower() == ".gif":
@@ -101,19 +157,40 @@ def render(config: dict, output: Path) -> dict:
         frames[0].save(output)
     else:
         raise ValueError("Output must be .gif or .png")
-    return {"output": str(output), "width": width, "height": height, "frames": len(frames), "effect": effect}
+    return {"output": str(output), "width": width, "height": height, "frames": len(frames), "effect": effect, "theme": config["theme"]}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="repobanner", description="Render a GitHub README banner from a JSON recipe.")
-    parser.add_argument("recipe", type=Path, help="JSON recipe containing title, dimensions and layers")
+    parser.add_argument("recipe", type=Path, nargs="?", help="Optional JSON recipe; flags can create a banner directly")
     parser.add_argument("-o", "--output", type=Path, required=True, help="Output .gif or .png")
     parser.add_argument("--markdown", action="store_true", help="Print README image markup")
+    parser.add_argument("--title", help="Project name")
+    parser.add_argument("--tagline", help="Short subtitle")
+    parser.add_argument("--theme", choices=THEMES, help="Light or dark palette")
+    parser.add_argument("--size", choices=SIZES, help="Canvas preset")
+    parser.add_argument("--effect", choices=("none", "grid", "glow", "scanlines", "sheen"))
+    parser.add_argument("--sheen", action="store_true", help="Sweep a chrome-like reflection across the full banner")
+    parser.add_argument("--image", action="append", type=Path, help="Image/GIF layer; repeat for multiple assets")
+    parser.add_argument("--fps", type=int)
+    parser.add_argument("--seconds", type=float)
     args = parser.parse_args()
-    config = json.loads(args.recipe.read_text(encoding="utf-8"))
+    config = json.loads(args.recipe.read_text(encoding="utf-8")) if args.recipe else {}
+    for key in ("title", "tagline", "theme", "size", "effect", "fps", "seconds"):
+        if getattr(args, key) is not None:
+            config[key] = getattr(args, key)
+    if args.sheen:
+        config["sheen"] = True
+    if args.image:
+        config.setdefault("layers", [])
+        for index, path in enumerate(args.image):
+            canvas_width, canvas_height = SIZES.get(config.get("size", "readme"), SIZES["readme"])
+            config["layers"].append({"path": str(path.resolve()), "x": int(canvas_width * .60) + index * 80, "y": int(canvas_height * .08), "width": int(canvas_width * .32), "height": int(canvas_height * .84)})
+    if not config.get("title"):
+        parser.error("supply --title or a recipe with title")
     for layer in config.get("layers", []):
         path = Path(layer["path"])
-        if not path.is_absolute():
+        if not path.is_absolute() and args.recipe:
             layer["path"] = str(args.recipe.parent / path)
     result = render(config, args.output)
     print(json.dumps(result))
