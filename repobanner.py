@@ -41,20 +41,25 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
     return frame
 
 
-def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int], *, strength: float = .8, angle: float = .45) -> Image.Image:
-    """Add a broad, tinted reflection along a top-left to bottom-right diagonal."""
+def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int], *, strength: float = .8) -> Image.Image:
+    """Move a diagonal, additive light streak from top left to bottom right."""
     width, height = image.size
     phase = tick / max(1, count - 1)
-    center = -width * .25 + phase * width * 1.5
+    cx = -width * .2 + phase * width * 1.4
+    cy = -height * .2 + phase * height * 1.4
     spread = 4 * max(16, width // 18)
+    half_length = height * .8
     band = Image.new("RGB", image.size)
     pixels = band.load()
-    for y in range(height):
-        offset = (y - height / 2) * angle
-        for x in range(max(0, int(center + offset - spread)), min(width, int(center + offset + spread))):
-            distance = abs(x - center - offset) / spread
-            glow = max(0, 1 - distance) ** 2
-            core = max(0, 1 - distance * 4) ** 2
+    radius = spread + half_length
+    for y in range(max(0, int(cy - radius)), min(height, int(cy + radius + 1))):
+        for x in range(max(0, int(cx - radius)), min(width, int(cx + radius + 1))):
+            dx, dy = x - cx, y - cy
+            across = abs(dx - dy) / math.sqrt(2) / spread
+            along = abs(dx + dy) / math.sqrt(2) / half_length
+            falloff = max(0, 1 - along) ** 2
+            glow = max(0, 1 - across) ** 2 * falloff
+            core = max(0, 1 - across * 4) ** 2 * falloff
             if glow:
                 pixels[x, y] = tuple(min(255, round((channel * glow * .46 + 115 * core) * strength)) for channel in accent)
     return ImageChops.add(image.convert("RGB"), band).convert("RGBA")

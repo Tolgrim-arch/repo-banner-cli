@@ -9,7 +9,7 @@ pip install -e .
 repobanner --title "My Project" --tagline "ART IN MOTION" --image art/character.gif --theme dark --size readme --effect glow --sheen -o assets/banner.gif --markdown
 ```
 
-For a static light version, change `--theme light` and use a `.png` output. The `--sheen` option adds a broad, accent-colored reflection along a diagonal from top left to bottom right; it combines with `grid`, `glow`, or `scanlines`. `--effect sheen` uses the reflection alone. Preset sizes are `readme` (1200×360), `wide` (1600×500), and `social` (1280×640).
+For a static light version, change `--theme light` and use a `.png` output. The `--sheen` option moves a broad, accent-colored light streak diagonally from the top-left corner to the bottom-right corner; it combines with `grid`, `glow`, or `scanlines`. `--effect sheen` uses the streak alone. Preset sizes are `readme` (1200×360), `wide` (1600×500), and `social` (1280×640).
 
 Agent shortcut: provide only the project name, one or more `--image` paths, and `-o`. The tool chooses a dark theme, README dimensions, and sensible image placement. It prints a JSON result for machine consumption. Use `--markdown` for an embed snippet.
 
