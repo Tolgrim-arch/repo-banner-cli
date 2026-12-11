@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "repo-banner-cli"
-version = "0.1.0"
+version = "0.2.0"
 description = "Compose animated GitHub README banners from local images and GIFs"
 requires-python = ">=3.10"
 dependencies = ["Pillow>=10"]

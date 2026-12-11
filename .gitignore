@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+preview/
+demo.gif
+demo.json
+*-review.png
