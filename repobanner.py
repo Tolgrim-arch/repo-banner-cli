@@ -42,31 +42,26 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
 
 
 def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int], *, opacity: float = .7) -> Image.Image:
-    """Sweep a warm reflection with a bright specular core and soft bloom."""
+    """Sweep a smooth specular gradient with no visible band edges."""
     width, height = image.size
     phase = tick / max(1, count - 1)
     center_x = -height - width * .1 + phase * (width + height * 2 + width * .2)
-    half_width = round(4 * max(8, width // 54) * .8)
-    feather = max(2, half_width // 16)
+    scale = width / 1200
+    core_sigma = max(7, 16 * scale)
+    bloom_sigma = max(36, 95 * scale)
     band = Image.new("RGB", image.size)
-    core = Image.new("RGB", image.size)
-    pixels, core_pixels = band.load(), core.load()
-    core_width = max(5, half_width // 9)
+    pixels = band.load()
     for y in range(height):
         line_x = center_x - y + height / 2
-        left = max(0, int(line_x - half_width - feather))
-        right = min(width, int(line_x + half_width + feather + 1))
+        left = max(0, int(line_x - bloom_sigma * 3))
+        right = min(width, int(line_x + bloom_sigma * 3 + 1))
         for x in range(left, right):
             across = abs(x - line_x)
-            edge = min(1, max(0, (half_width + feather - across) / feather))
-            warm = (.12 + .16 * max(0, 1 - across / half_width) ** 2) * edge * opacity / .7
-            pixels[x, y] = tuple(round(channel * warm) for channel in light)
-            glint = max(0, 1 - across / core_width) ** 2 * opacity
-            if glint:
-                core_pixels[x, y] = tuple(round(channel * glint) for channel in (255, 250, 224))
-    halo = band.filter(ImageFilter.GaussianBlur(max(28, half_width * 2)))
-    halo = halo.point(lambda value: min(255, round(value * 1.15)))
-    return ImageChops.add(ImageChops.add(ImageChops.add(image.convert("RGB"), halo), band), core).convert("RGBA")
+            core = math.exp(-.5 * (across / core_sigma) ** 2)
+            bloom = math.exp(-.5 * (across / bloom_sigma) ** 2)
+            intensity = opacity * (.78 * core + .22 * bloom)
+            pixels[x, y] = tuple(min(255, round(channel * intensity)) for channel in light)
+    return ImageChops.add(image.convert("RGB"), band).convert("RGBA")
 
 
 def fit_text(draw: ImageDraw.ImageDraw, text: str, max_width: int, preferred: int, path: str | None) -> ImageFont.ImageFont:
@@ -89,7 +84,7 @@ def resolve_theme(config: dict) -> dict:
 def backdrop(width: int, height: int, base: tuple[int, int, int], accent: tuple[int, int, int], effect: str, tick: int) -> Image.Image:
     image = Image.new("RGB", (width, height), base)
     draw = ImageDraw.Draw(image)
-    if effect in ("grid", "glow", "scanlines"):
+    if effect in ("grid", "scanlines"):
         step = max(16, height // 12)
         grid = tuple(min(255, int(c * .78 + a * .22)) for c, a in zip(base, accent))
         for x in range(0, width, step):
