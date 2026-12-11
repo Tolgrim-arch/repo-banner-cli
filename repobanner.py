@@ -59,8 +59,8 @@ def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int]
             intensity = min(1, max(0, (half_width + feather - across) / feather)) * opacity
             if intensity:
                 pixels[x, y] = tuple(round(channel * intensity) for channel in light)
-    halo = band.filter(ImageFilter.GaussianBlur(max(8, half_width // 2)))
-    halo = halo.point(lambda value: round(value * .4))
+    halo = band.filter(ImageFilter.GaussianBlur(max(24, half_width * 2)))
+    halo = halo.point(lambda value: round(value * .65))
     return ImageChops.add(ImageChops.add(image.convert("RGB"), halo), band).convert("RGBA")
 
 
