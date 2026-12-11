@@ -46,7 +46,7 @@ def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int]
     width, height = image.size
     phase = tick / max(1, count - 1)
     center_x = -height - width * .1 + phase * (width + height * 2 + width * .2)
-    half_width = 4 * max(8, width // 54)
+    half_width = round(4 * max(8, width // 54) * .8)
     feather = max(2, half_width // 16)
     band = Image.new("RGB", image.size)
     pixels = band.load()
@@ -151,7 +151,7 @@ def render(config: dict, output: Path) -> dict:
             opacity = float(config.get("sheen_opacity", .7))
             if not 0 <= opacity <= 1:
                 raise ValueError("sheen_opacity must be between 0 and 1")
-            frame = sheen(frame, tick if count > 1 else 1, count if count > 1 else 2, color(config.get("sheen_color", "#ffe46b")), opacity=opacity)
+            frame = sheen(frame, tick if count > 1 else 1, count if count > 1 else 2, color(config.get("sheen_color", "#fff1c4")), opacity=opacity)
         frames.append(frame.convert("RGB"))
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix.lower() == ".gif":
@@ -174,7 +174,7 @@ def main() -> None:
     parser.add_argument("--size", choices=SIZES, help="Canvas preset")
     parser.add_argument("--effect", choices=("none", "grid", "glow", "scanlines", "sheen"))
     parser.add_argument("--sheen", action="store_true", help="Sweep a chrome-like reflection across the full banner")
-    parser.add_argument("--sheen-color", help="Additive band color (default: #ffe46b)")
+    parser.add_argument("--sheen-color", help="Additive band color (default: #fff1c4)")
     parser.add_argument("--sheen-opacity", type=float, help="Additive band opacity 0–1 (default: 0.7)")
     parser.add_argument("--image", action="append", type=Path, help="Image/GIF layer; repeat for multiple assets")
     parser.add_argument("--fps", type=int)
