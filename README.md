@@ -2,7 +2,7 @@
 
 Generate animated GIF or static PNG banners for GitHub READMEs from local PNGs and GIFs. A one-line command covers common work; a short JSON recipe gives full placement control.
 
-![Animated banner example](examples/chrome-dark.gif)
+![Animated diagonal sheen example](examples/chrome-diagonal-v2.gif)
 
 ```bash
 pip install -e .

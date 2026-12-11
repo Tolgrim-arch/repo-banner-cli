@@ -48,7 +48,7 @@ def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int
     cx = -width * .2 + phase * width * 1.4
     cy = -height * .2 + phase * height * 1.4
     spread = 4 * max(16, width // 18)
-    half_length = height * .8
+    half_length = math.hypot(width, height) * .65
     band = Image.new("RGB", image.size)
     pixels = band.load()
     radius = spread + half_length
@@ -57,11 +57,11 @@ def sheen(image: Image.Image, tick: int, count: int, accent: tuple[int, int, int
             dx, dy = x - cx, y - cy
             across = abs(dx - dy) / math.sqrt(2) / spread
             along = abs(dx + dy) / math.sqrt(2) / half_length
-            falloff = max(0, 1 - along) ** 2
+            falloff = max(0, 1 - along ** 4)
             glow = max(0, 1 - across) ** 2 * falloff
             core = max(0, 1 - across * 4) ** 2 * falloff
             if glow:
-                pixels[x, y] = tuple(min(255, round((channel * glow * .46 + 115 * core) * strength)) for channel in accent)
+                pixels[x, y] = tuple(min(255, round((channel * glow * .75 + 190 * core) * strength)) for channel in accent)
     return ImageChops.add(image.convert("RGB"), band).convert("RGBA")
 
 
