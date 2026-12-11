@@ -2,14 +2,14 @@
 
 Generate animated GIF or static PNG banners for GitHub READMEs from local PNGs and GIFs. A one-line command covers common work; a short JSON recipe gives full placement control.
 
-![Animated diagonal sheen example](examples/gloss-sweep-v10.gif)
+![Animated warm specular sheen](examples/warm-specular-final.gif)
 
 ```bash
 pip install -e .
 repobanner --title "My Project" --tagline "ART IN MOTION" --image art/character.gif --theme dark --size readme --effect glow --sheen -o assets/banner.gif --markdown
 ```
 
-For a static light version, change `--theme light` and use a `.png` output. The `--sheen` option sweeps a near-white yellow-orange reflection angled `/` across the banner. It uses a narrow specular peak and broad Gaussian bloom, both added to the original pixels without hard band edges. Override with `--sheen-color '#fff1c4'` and `--sheen-opacity 0.7`. It combines with `grid`, `glow`, or `scanlines`. `--effect sheen` uses the reflection alone. Preset sizes are `readme` (1200×360), `wide` (1600×500), and `social` (1280×640).
+For a static light version, change `--theme light` and use a `.png` output. The `--sheen` option sweeps a warm reflection angled `/` across the banner. A bright champagne center, amber middle and orange bloom add light to the image without hard band edges. The default sweep is twice as fast as the loop; change it with `--sheen-speed 2`. Adjust color and intensity with `--sheen-color '#fff1c4'` and `--sheen-opacity 0.7`. It combines with `grid`, `glow`, or `scanlines`. `--effect sheen` uses the reflection alone. Preset sizes are `readme` (1200×360), `wide` (1600×500), and `social` (1280×640).
 
 Agent shortcut: provide only the project name, one or more `--image` paths, and `-o`. The tool chooses a dark theme, README dimensions, and sensible image placement. It prints a JSON result for machine consumption. Use `--markdown` for an embed snippet.
 

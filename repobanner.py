@@ -41,14 +41,15 @@ def source_frame(image: Image.Image, index: int, size: tuple[int, int]) -> Image
     return frame
 
 
-def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int], *, opacity: float = .7) -> Image.Image:
+def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int], *, opacity: float = .7, speed: float = 2.0) -> Image.Image:
     """Sweep a smooth specular gradient with no visible band edges."""
     width, height = image.size
-    phase = tick / max(1, count - 1)
+    phase = min(1.0, tick * speed / max(1, count - 1))
     center_x = -height - width * .1 + phase * (width + height * 2 + width * .2)
     scale = width / 1200
-    core_sigma = max(7, 16 * scale)
-    bloom_sigma = max(36, 95 * scale)
+    core_sigma = max(8, 15 * scale)
+    warm_sigma = max(24, 46 * scale)
+    bloom_sigma = max(48, 105 * scale)
     band = Image.new("RGB", image.size)
     pixels = band.load()
     for y in range(height):
@@ -58,9 +59,16 @@ def sheen(image: Image.Image, tick: int, count: int, light: tuple[int, int, int]
         for x in range(left, right):
             across = abs(x - line_x)
             core = math.exp(-.5 * (across / core_sigma) ** 2)
+            warm = math.exp(-.5 * (across / warm_sigma) ** 2)
             bloom = math.exp(-.5 * (across / bloom_sigma) ** 2)
-            intensity = opacity * (.78 * core + .22 * bloom)
-            pixels[x, y] = tuple(min(255, round(channel * intensity)) for channel in light)
+            pixels[x, y] = tuple(
+                min(255, round(opacity * (
+                    light[channel] * core * .95
+                    + (255, 169, 40)[channel] * warm * .48
+                    + (255, 88, 12)[channel] * bloom * .19
+                )))
+                for channel in range(3)
+            )
     return ImageChops.add(image.convert("RGB"), band).convert("RGBA")
 
 
@@ -151,7 +159,7 @@ def render(config: dict, output: Path) -> dict:
             opacity = float(config.get("sheen_opacity", .7))
             if not 0 <= opacity <= 1:
                 raise ValueError("sheen_opacity must be between 0 and 1")
-            frame = sheen(frame, tick if count > 1 else 1, count if count > 1 else 2, color(config.get("sheen_color", "#fff1c4")), opacity=opacity)
+            frame = sheen(frame, tick if count > 1 else 1, count if count > 1 else 2, color(config.get("sheen_color", "#fff1c4")), opacity=opacity, speed=float(config.get("sheen_speed", 2.0)))
         frames.append(frame.convert("RGB"))
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.suffix.lower() == ".gif":
@@ -176,12 +184,13 @@ def main() -> None:
     parser.add_argument("--sheen", action="store_true", help="Sweep a chrome-like reflection across the full banner")
     parser.add_argument("--sheen-color", help="Additive band color (default: #fff1c4)")
     parser.add_argument("--sheen-opacity", type=float, help="Additive band opacity 0–1 (default: 0.7)")
+    parser.add_argument("--sheen-speed", type=float, help="Sweep speed multiplier (default: 2)")
     parser.add_argument("--image", action="append", type=Path, help="Image/GIF layer; repeat for multiple assets")
     parser.add_argument("--fps", type=int)
     parser.add_argument("--seconds", type=float)
     args = parser.parse_args()
     config = json.loads(args.recipe.read_text(encoding="utf-8")) if args.recipe else {}
-    for key in ("title", "tagline", "theme", "size", "effect", "fps", "seconds", "sheen_color", "sheen_opacity"):
+    for key in ("title", "tagline", "theme", "size", "effect", "fps", "seconds", "sheen_color", "sheen_opacity", "sheen_speed"):
         if getattr(args, key) is not None:
             config[key] = getattr(args, key)
     if args.sheen:
